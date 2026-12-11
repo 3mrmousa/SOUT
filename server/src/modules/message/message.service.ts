@@ -1,6 +1,6 @@
 import { db } from "../../prisma/db";
 import AppError from "../../utils/errors/AppError";
-import { getIO, isUserOnline } from "../../socket";
+import { getIO, isUserOnline } from "../../sockets";
 import type { SendMessageInput } from "./message.schema";
 import type { ChatMediaItem } from "../../types/types";
 import { deleteFromR2, uploadMessageImageToR2 } from "../../utils/r2/r2.util";

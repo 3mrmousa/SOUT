@@ -6,14 +6,15 @@
 
 ## Architecture & Differences from `client/`
 
-`mobile/` shares the core React UI, Zustand stores, React Query hooks, and real-time messaging features of `client/`, adapted specifically for Capacitor WebViews:
+`mobile/` shares the core React UI, Zustand stores, React Query hooks, and real-time messaging experience of `client/`, tailored for Capacitor WebViews:
 
-- **Static Export (`next.config.ts`):** Uses `output: "export"`, `trailingSlash: true`, `images: { unoptimized: true }`, and `@tailwindcss/turbopack` so `npm run build` outputs a self-contained static bundle to `mobile/out/`.
-- **No Server Middleware (`proxy.ts` removed):** Because static exports do not run a Node.js server on-device, route protection is handled client-side in `app/page.tsx`, `components/AppShell.tsx`, and `lib/request.ts` (with trailing-slash normalization for `/chat/` and `/login/`).
-- **Direct Entry Routing (`app/page.tsx`):** Skips the web landing page and redirects straight to `/chat` (if authenticated) or `/login` (if unauthenticated) using `router.replace()`.
-- **Native Android Integration (`android/`):**
+- **Static Export (`next.config.ts`):** Configured with `output: "export"`, `trailingSlash: true`, `images: { unoptimized: true }`, and `@tailwindcss/turbopack` so `npm run build` exports a self-contained static bundle to `mobile/out/`.
+- **Client-Side Auth Guards (No `proxy.ts`):** Static exports do not run a Node.js server on-device; route protection runs client-side in `app/page.tsx`, `components/AppShell.tsx`, and `lib/request.ts` (with trailing-slash normalization for `/chat/` and `/login/`).
+- **Direct Entry Routing (`app/page.tsx`):** Skips the web landing page and redirects straight to `/chat` (if authenticated) or `/login` (if unauthenticated) via `router.replace()`.
+- **Multi-Device Sync:** Includes the `force_logout` Socket.IO listener in `AppShell.tsx` so logging out of all devices or changing a password on web immediately signs out the mobile app too.
+- **Native Android Setup (`android/`):**
   - Custom SOUT adaptive vector launcher icon (`android/app/src/main/res/drawable/ic_launcher_foreground.xml` over `#0B0D12`).
-  - Native permissions in `AndroidManifest.xml` for `INTERNET`, `RECORD_AUDIO`, and `MODIFY_AUDIO_SETTINGS` (for in-chat voice note recording).
+  - Native Android permissions in `AndroidManifest.xml` for `INTERNET`, `RECORD_AUDIO`, and `MODIFY_AUDIO_SETTINGS` (for in-chat voice note recording).
 
 ---
 
@@ -30,10 +31,10 @@
 
 ```text
 mobile/
-├── android/                         # Generated Android Studio / Gradle project
+├── android/                         # Native Android Studio / Gradle project
 │   └── app/src/main/
 │       ├── AndroidManifest.xml      # INTERNET, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS
-│       └── res/                     # Custom SOUT adaptive icon & splash assets
+│       └── res/                     # Custom SOUT adaptive vector icon & splash assets
 ├── app/
 │   ├── page.tsx                     # Mobile splash redirect (/chat or /login)
 │   ├── chat/page.tsx                # Real-time messaging workspace
@@ -42,11 +43,11 @@ mobile/
 │   ├── profile/                     # Profile & Settings pages
 │   └── not-found.tsx
 ├── components/                      # Chat, VoiceMessage, AppShell (force_logout), Settings, UI
-├── features/ / hooks/ / stores/     # API clients, React Query hooks, Zustand stores
-├── lib/                             # request.ts (trailing-slash aware), socket.ts
-├── out/                             # Static Next.js export synced into Android assets
+├── features/ / hooks/ / stores/     # Typed API clients, React Query hooks, Zustand stores
+├── lib/                             # request.ts (trailing-slash aware), socket.ts, utils.ts
+├── out/                             # Static Next.js export synced into Android assets (gitignored)
 ├── capacitor.config.ts              # App ID (com.sout.app), webDir ("out"), server config
-└── next.config.ts                   # output: "export", trailingSlash: true
+└── next.config.ts                   # output: "export", trailingSlash: true, turbopack CSS rule
 ```
 
 ---
@@ -72,7 +73,7 @@ NEXT_PUBLIC_SOCKET_URL=http://localhost:5000
 ```
 
 > **Why `localhost:5000` + `adb reverse` locally?**
-> Capacitor runs the WebView at `http://localhost` during local dev. Forwarding port `5000` over `adb reverse` keeps the app (`http://localhost`) and API (`http://localhost:5000`) **same-site**, so `HttpOnly` `SameSite=Lax` cookies work natively without HTTPS.
+> Capacitor serves the WebView at `http://localhost` in local dev. Forwarding port `5000` via `adb reverse` keeps the app (`http://localhost`) and API (`http://localhost:5000`) **same-site**, allowing `HttpOnly` `SameSite=Lax` cookies to work natively without HTTPS.
 
 ### 3. Build & Sync to Android
 ```bash
@@ -101,7 +102,7 @@ npx cap open android
 
 When pointing `mobile/` at a deployed **HTTPS** backend:
 1. Update `mobile/.env` to your `https://` backend URLs (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SOCKET_URL`).
-2. In `mobile/capacitor.config.ts`, switch `androidScheme: "https"` and remove `cleartext: true` / `allowMixedContent: true`.
+2. In `mobile/capacitor.config.ts`, set `androidScheme: "https"` and remove `cleartext: true` / `allowMixedContent: true`.
 3. In `mobile/android/app/src/main/AndroidManifest.xml`, remove `android:usesCleartextTraffic="true"`.
 4. Ensure the backend allows `https://localhost` in CORS and sets production cookies with `sameSite: "none"` and `secure: true`.
 5. Run `npm run build && npx cap sync android` and generate a signed release APK/AAB in Android Studio.

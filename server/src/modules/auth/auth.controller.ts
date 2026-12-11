@@ -17,7 +17,7 @@ import type {
   ResetPasswordInput,
 } from "./auth.schema.js";
 import AppError from "../../utils/errors/AppError.js";
-import { forceLogoutAllSessions } from "../../socket.js";
+import { forceLogoutAllSessions } from "../../sockets/index.js";
 
 export const register = asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as RegisterInput;

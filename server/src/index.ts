@@ -3,7 +3,7 @@ import express from "express";
 import http from "http";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import { initSocket } from "./socket";
+import { initSocket } from "./sockets";
 import apiRoutes from "./modules";
 import { errorHandler } from "./middlewares/error.middleware";
 import { db } from "./prisma/db";

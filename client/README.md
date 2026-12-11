@@ -7,13 +7,14 @@
 ## Tech Stack
 
 - **Framework:** Next.js `16.4.6` (App Router, Turbopack, React `19.3`)
-- **Styling & Typography:** Tailwind CSS v4 (`@tailwindcss/turbopack`, shadcn/ui utilities) + Google `Geist` & custom local fonts (`FKRasterRomanCompact`, `KHInterference`, `KHTeka`)
+- **Styling & Typography:** Tailwind CSS v4 (`@tailwindcss/turbopack`, shadcn/ui utilities, `cn`) + Google `Geist` & custom local fonts (`FKRasterRomanCompact`, `KHInterference`, `KHTeka`)
 - **Interactive UI & Shaders:**
   - `FloatingLines` — WebGL2 interactive wave shader background on landing, auth, profile, settings, and 404 pages
   - `BranchedMenu` — SVG-branched collapsible sidebar navigation
   - `SlingButton` — `motion/react` slingshot physics send button with particle burst
   - `ThoughtLine` — shimmering typing indicator
-  - `VoiceMessage` & `CustomAudioPlayer` — in-chat voice note recording and playback
+  - `VoiceMessage` & `CustomAudioPlayer` — in-chat browser audio recording and playback
+  - `Skeleton` — reusable loading placeholder primitive
 - **State & Data:** TanStack React Query v5 + Zustand v5 (`useConversationStore`, `useSidebarStore`)
 - **Real-Time:** `socket.io-client` v4
 - **Icons & Notifications:** `lucide-react`, `react-hot-toast`
@@ -24,22 +25,22 @@
 
 | Route | Access | Purpose |
 | :--- | :--- | :--- |
-| `/` | Public | Marketing landing page (`Header`, `Hero`, `Features`, `Footer`) with `DynamicBackground` |
-| `/chat` | Protected | Main real-time chat workspace (`AppShell`, `Sidebar`, `ChatHeader`, `ChatMessages`, `ChatInput`, `VoiceMessage`, `ChatProfile`) |
+| `/` | Public | Landing page (`Header`, `Hero` with specs strip, `Footer`) with `DynamicBackground` |
+| `/chat` | Protected | Main real-time messaging workspace (`AppShell`, `Sidebar`, `ChatHeader`, `ChatMessages`, `ChatInput`, `VoiceMessage`, `ChatProfile`) |
 | `/login` | Public (guests) | Sign in (email or lowercase username) + multi-step Forgot Password OTP modal flow |
 | `/register` | Public (guests) | Two-step registration with email OTP verification |
-| `/profile` | Protected | Bento-grid user profile with dynamic avatar aura & quick copy |
-| `/profile/settings` | Protected | Account settings: avatar upload/remove, bio/name, username, 2-step email change, password change, sessions (`logout` / `logoutAll`), and account deletion |
+| `/profile` | Protected | Bento-grid user profile with dynamic avatar aura & one-click copy |
+| `/profile/settings` | Protected | Account settings: avatar upload/remove, name/bio, username, 2-step email change, password change, sessions (`logout` / `logoutAll`), and account deletion |
 | `*` (`not-found.tsx`) | Public | Standalone 404 page with `FloatingLines` background |
 
 ---
 
 ## Key Features
 
-- **Server-Side Route Guard (`proxy.ts`):** Next.js 16 `proxy.ts` + `middleware/redirect.middleware.ts` protects private routes (`/chat`, `/profile/*`) using session cookies and redirects logged-in users away from `/login` and `/register` to `/chat`.
-- **Resilient API Client (`lib/request.ts`):** Automatically sends `HttpOnly` cookies (`credentials: "include"`), detects `401` responses, deduplicates concurrent `/auth/refresh` requests with a shared `refreshPromise`, retries seamlessly, and redirects on permanent auth failure.
-- **Rich Real-Time Messaging:** Instant messaging, optimistic uploads for images/videos/voice notes/documents (stored on Cloudflare R2), live online presence, `typing` (`ThoughtLine`) & `recording` indicators, date dividers, and `SENT` / `DELIVERED` / `READ` receipts.
-- **Multi-Device Session Sync:** `AppShell.tsx` manages the Socket.IO connection lifecycle, keyboard shortcuts (`Ctrl+K` add chat, `Ctrl+B` toggle sidebar), and listens for `force_logout` to immediately sign out all open browser tabs when **Logout All** or a password change is triggered from another device.
+- **Server-Side Route Guard (`proxy.ts`):** Next.js 16 `proxy.ts` + `middleware/redirect.middleware.ts` checks session cookies before page render, blocking guests from `/chat` & `/profile/*` and redirecting authenticated users away from `/login` and `/register` to `/chat`.
+- **Resilient API Client (`lib/request.ts`):** Automatically attaches `HttpOnly` cookies (`credentials: "include"`), intercepts `401` responses, deduplicates concurrent `/auth/refresh` calls via a shared `refreshPromise`, retries seamlessly, and redirects on permanent auth failure.
+- **Real-Time Chat, Voice Notes & Media:** Optimistic uploads for images, videos, voice notes, and documents (stored on Cloudflare R2), live online presence, typing (`ThoughtLine`) and voice-recording indicators with auto-scroll, date dividers, and `SENT` / `DELIVERED` / `READ` receipts.
+- **Multi-Device Session Sync:** `AppShell.tsx` manages the Socket.IO connection lifecycle, keyboard shortcuts (`Ctrl+K` new chat, `Ctrl+B` toggle sidebar), and a `force_logout` listener that immediately signs out all open browser tabs when **Logout All** or a password change occurs on another device.
 
 ---
 

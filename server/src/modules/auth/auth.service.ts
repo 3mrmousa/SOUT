@@ -33,7 +33,7 @@ import type {
   ResetPasswordInput,
 } from "./auth.schema.js";
 import type { SafeUser } from "../../types/types.js";
-import { forceLogoutAllSessions } from "../../socket.js";
+import { forceLogoutAllSessions } from "../../sockets/index.js";
 
 export class AuthService {
   async requestRegister(input: RegisterInput): Promise<{ email: string }> {

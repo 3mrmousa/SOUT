@@ -42,7 +42,8 @@ export function errorHandler(
   if (err.name === "TokenExpiredError" || err.name === "JsonWebTokenError") {
     res.status(401).json({
       status: "fail",
-      message: err.name === "TokenExpiredError" ? "Token expired" : "Invalid token",
+      message:
+        err.name === "TokenExpiredError" ? "Token expired" : "Invalid token",
     });
     return;
   }

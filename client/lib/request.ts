@@ -116,7 +116,9 @@ export async function request<T>(
     } else if (
       result === "unauthorized" &&
       typeof window !== "undefined" &&
-      !["/login", "/register"].includes(window.location.pathname)
+      !["/", "/login", "/register", "/forgot-password"].includes(
+        window.location.pathname,
+      )
     ) {
       window.location.assign("/login");
     }

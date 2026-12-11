@@ -9,13 +9,14 @@
 - **Runtime & Framework:** Node.js (ES Modules), Express `5.3`, TypeScript `6` (`tsx`)
 - **Database & ORM:** PostgreSQL 15+ with Prisma 8 (`@prisma/orm-postgres` contract runtime)
 - **Cache & OTP Store:** Redis (`ioredis` v6) for timed OTP codes and multi-step verification sessions
-- **Real-Time Gateway:** Socket.IO `4.8` with JWT cookie handshake authentication, multi-session user rooms (`user:<userId>`), online presence, typing/recording indicators, catch-up delivery, and `force_logout`
+- **Real-Time Gateway (`src/sockets/`):** Modular Socket.IO `4.8` gateway with JWT + `tokenVersion` cookie handshake authentication, multi-session user rooms (`user:<userId>`), online presence, catch-up delivery, typing/recording indicators, and `force_logout`
 - **Authentication & Security:**
   - `bcryptjs` password hashing
   - Dual `HttpOnly` cookies: short-lived JWT `access_token` (`15m`, includes `tokenVersion`) + single-use SHA-256 hashed `refresh_token` (`7d`)
-  - PostgreSQL `FOR NO KEY UPDATE` row-level locks during token rotation, `logoutAll`, `resetPassword`, and `changePassword`
-  - Instant cross-device session revocation via `User.tokenVersion` (validated in both `auth.middleware.ts` and `socket.ts`) + real-time Socket.IO `forceLogoutAllSessions`
+  - PostgreSQL `FOR NO KEY UPDATE` row-level locks inside `db.transaction` during token rotation, `logoutAll`, `resetPassword`, and `changePassword`
+  - Instant cross-device session revocation via `User.tokenVersion` (validated in both `auth.middleware.ts` and `sockets/index.ts`) + Socket.IO `forceLogoutAllSessions`
   - Strict Zod v4 validation (`validate.middleware.ts`) with automatic email normalization (`.trim().toLowerCase()`) and lowercase-only usernames (`/^[a-z0-9_]+$/`)
+  - Centralized global error handling (`error.middleware.ts`) for `AppError`, `ZodError`, `MulterError`, and JWT errors
 - **Media Storage & Processing:** Multer (`memoryStorage`), `sharp`, and **Cloudflare R2** (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`) for profile avatars and chat attachments (`IMAGE`, `VIDEO`, `AUDIO`/voice notes, `DOCUMENT`)
 - **Email:** Nodemailer (`auth.mail.ts`) for registration OTP, welcome emails, forgot-password OTP, password-changed alerts, and 2-step email change verification
 
@@ -33,9 +34,11 @@
 
 ---
 
-## Real-Time Socket.IO Events (`src/socket.ts`)
+## Real-Time Socket.IO Architecture (`src/sockets/`)
 
-Every authenticated connection verifies the `access_token` cookie (including `tokenVersion`), adds `socket.id` to `onlineUsers` (`Map<userId, Set<socketId>>`), and joins room `user:<userId>`.
+The Socket.IO gateway is modularized under `src/sockets/`:
+- **`sockets/index.ts`:** Initializes Socket.IO, verifies `access_token` + `tokenVersion` on handshake, tracks multi-session presence (`onlineUsers: Map<userId, Set<socketId>>`), joins every device into room `user:<userId>`, and exports `getIO`, `isUserOnline`, `getOnlineUserIds`, and `forceLogoutAllSessions`.
+- **`sockets/message.socket.ts`:** Handles chat-specific real-time events (catch-up delivery on connect, read receipts, typing, and voice-recording indicators).
 
 | Direction | Event | Purpose |
 | :--- | :--- | :--- |
@@ -45,7 +48,7 @@ Every authenticated connection verifies the `access_token` cookie (including `to
 | Bidirectional | `typing` / `stop_typing` → `user_typing` / `user_stop_typing` | Live typing indicator |
 | Bidirectional | `recording` / `stop_recording` → `user_recording` / `user_stop_recording` | Live voice-note recording indicator |
 | Client → Server | `mark_as_read`, `ping` | Mark conversation messages as `READ` and latency check |
-| Server → Client | `force_logout` | Instant real-time kick across all devices on `logoutAll` / password change / reset |
+| Server → Client | `force_logout` | Instant real-time kick across all devices on `logoutAll`, password change, or password reset |
 
 ---
 
@@ -58,9 +61,11 @@ server/
 │   ├── middlewares/             # auth.middleware.ts, multer.middleware.ts, validate.middleware.ts, error.middleware.ts
 │   ├── modules/                 # auth, user, conversation, message (controller, routes, schema, service)
 │   ├── prisma/                  # contract.prisma, contract.json, contract.d.ts, db.ts
+│   ├── sockets/                 # Modular Socket.IO gateway
+│   │   ├── index.ts             # Server init, cookie + tokenVersion auth, presence, forceLogoutAllSessions
+│   │   └── message.socket.ts    # Catch-up delivery, mark_as_read, typing, recording
 │   ├── types/                   # Shared interfaces (SafeUser, ProfileImageJson, ChatMediaItem, JWTPayload, AuthRequest)
 │   ├── utils/                   # errors/, mail/, otp/, password/, r2/, redis/, tokens/
-│   ├── socket.ts                # Socket.IO server, cookie + tokenVersion auth, rooms, forceLogoutAllSessions
 │   └── index.ts                 # Express + HTTP + CORS (web & mobile) + Socket.IO entrypoint
 ├── migrations/                  # PostgreSQL migrations
 ├── tests/                       # Node/tsx test suite
@@ -79,7 +84,7 @@ cp .env.example .env
 ```
 
 Fill in `server/.env`:
-- **Server & CORS:** `NODE_ENV`, `PORT` (`5000`), `CLIENT_URL` (`http://localhost:5001`), `MOBILE_URL` (`http://localhost` for local dev / `https://localhost` for prod)
+- **Server & CORS:** `NODE_ENV`, `PORT` (`5000`), `CLIENT_URL` (`http://localhost:5001`), `MOBILE_URL` (`http://localhost` for local dev / `https://localhost` for production)
 - **Database & Cache:** `DATABASE_URL` (PostgreSQL 15+), `REDIS_URL`
 - **Auth:** `JWT_SECRET`
 - **Email (Nodemailer):** `MAIL_USER`, `MAIL_PASSWORD`

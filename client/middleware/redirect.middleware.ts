@@ -23,7 +23,7 @@ export function redirectMiddleware(request: NextRequest) {
     request.cookies.has("access_token") || request.cookies.has("refresh_token");
 
   if (!hasSession && !isPublicPage) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(new URL("/", request.url));
   }
 
   if (hasSession && (pathname === "/login" || pathname === "/register")) {

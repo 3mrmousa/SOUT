@@ -1,6 +1,6 @@
 import { db } from "../../prisma/db";
 import AppError from "../../utils/errors/AppError";
-import { getIO } from "../../socket";
+import { getIO } from "../../sockets";
 import type { CreateConversationInput } from "./conversation.schema";
 import type { SafeUser } from "../../types/types";
 

@@ -16,7 +16,7 @@
 
 - **Web Client ([`client/README.md`](./client/README.md)):** Next.js 16 App Router (`/` landing page, `/chat` workspace, `/login`, `/register`, `/profile`, `/profile/settings`), React 19, Tailwind CSS v4, TanStack React Query v5, Zustand v5, WebGL2 `FloatingLines` shader backgrounds, custom UI components (`BranchedMenu`, `SlingButton`, `ThoughtLine`, `VoiceMessage`, `CustomAudioPlayer`), and custom typography (`Geist`, `FKRasterRoman`, `KHInterference`, `KHTeka`).
 - **Mobile App ([`mobile/README.md`](./mobile/README.md)):** Capacitor 8 Android (and iOS-ready) app wrapping a static Next.js 16 export (`output: "export"`), direct `/chat` / `/login` entry flow, native microphone permissions for voice notes, and a custom SOUT adaptive vector launcher icon.
-- **Backend Server ([`server/README.md`](./server/README.md)):** Express 5, TypeScript 6, Prisma 8 (`@prisma/orm-postgres`), PostgreSQL, Redis (`ioredis`), Socket.IO 4, Zod 4, Multer + `sharp` + Cloudflare R2 (`@aws-sdk/client-s3`), and Nodemailer.
+- **Backend Server ([`server/README.md`](./server/README.md)):** Express 5, TypeScript 6, Prisma 8 (`@prisma/orm-postgres`), PostgreSQL, Redis (`ioredis`), modular Socket.IO 4 gateway (`src/sockets/`), Zod 4, Multer + `sharp` + Cloudflare R2 (`@aws-sdk/client-s3`), and Nodemailer.
 
 ---
 
@@ -31,7 +31,7 @@
 ### Backend (`/server`)
 - **Server & Language:** Node.js (ESM), Express 5, TypeScript 6 (`tsx`)
 - **Database & Cache:** PostgreSQL 15+ (Prisma 8 contract runtime), Redis (`ioredis` v6)
-- **Real-Time & Auth:** Socket.IO 4 (cookie + `tokenVersion` handshake, multi-session `user:<id>` rooms, `force_logout`), JWT + SHA-256 single-use refresh token rotation with PostgreSQL `FOR NO KEY UPDATE` row locks
+- **Real-Time & Auth:** Modular Socket.IO 4 (`src/sockets/`, cookie + `tokenVersion` handshake, multi-session `user:<id>` rooms, `force_logout`), JWT + SHA-256 single-use refresh token rotation with PostgreSQL `FOR NO KEY UPDATE` row locks
 - **Validation, Media & Mail:** Zod 4, Multer + `sharp` + Cloudflare R2 (`@aws-sdk/client-s3`), Nodemailer
 
 ---
@@ -101,12 +101,12 @@ erDiagram
 ## Key Features
 
 - **Production-Grade Auth & Cross-Device Session Security:**
-  - Two-step email registration + Redis-backed OTP verification, plus automatic email normalization (`.trim().toLowerCase()`) and strict lowercase usernames.
+  - Two-step email registration + Redis-backed OTP verification, automatic email normalization (`.trim().toLowerCase()`), and strict lowercase usernames.
   - `HttpOnly` access (`15m`) and single-use SHA-256 refresh (`7d`) cookies with atomic PostgreSQL row-level locking (`FOR NO KEY UPDATE`).
-  - Instant cross-device revocation using `User.tokenVersion` (incremented atomically on `logoutAll`, `changePassword`, and `resetPassword`) paired with real-time Socket.IO `force_logout` broadcasts + socket disconnection.
+  - Instant cross-device revocation using `User.tokenVersion` (incremented atomically on `logoutAll`, `changePassword`, and `resetPassword`) paired with real-time Socket.IO `force_logout` broadcasts and socket disconnection.
   - Security email notifications on password resets and password changes.
 - **Real-Time Messaging, Voice Notes & Media:**
-  - Multi-session Socket.IO gateway (`user:<userId>` rooms) with live messaging, online presence, shimmering typing indicator (`ThoughtLine`), live voice-recording indicator, catch-up delivery, and `SENT` / `DELIVERED` / `READ` receipts.
+  - Modular Socket.IO gateway (`src/sockets/`) with multi-session `user:<userId>` rooms, live messaging, online presence, shimmering typing indicator (`ThoughtLine`), live voice-recording indicator, catch-up delivery, and `SENT` / `DELIVERED` / `READ` receipts.
   - In-chat browser/mobile voice note recording (`VoiceMessage`) and playback (`CustomAudioPlayer`).
   - Cloudflare R2 media uploads (`IMAGE`, `VIDEO`, `AUDIO`, `DOCUMENT`) with optimistic chat previews.
 - **Profile & Account Controls:**
@@ -141,8 +141,8 @@ SOUT/
 │   │   ├── middlewares/            # auth (JWT + tokenVersion), multer, Zod validate, error handler
 │   │   ├── modules/                # auth, user, conversation, message
 │   │   ├── prisma/                 # contract.prisma & db.ts
+│   │   ├── sockets/                # Modular Socket.IO gateway (index.ts, message.socket.ts)
 │   │   ├── utils/                  # r2/, errors/, mail/, otp/, password/, redis/, tokens/
-│   │   ├── socket.ts               # Socket.IO gateway & forceLogoutAllSessions
 │   │   └── index.ts                # Express + HTTP + Socket.IO entrypoint
 │   └── migrations/
 │
@@ -196,11 +196,12 @@ See [`mobile/README.md`](./mobile/README.md) for the full APK build and HTTPS pr
 
 - [x] Prisma 8 database contract & PostgreSQL migrations
 - [x] Dual-token auth with atomic rotation, `tokenVersion` revocation & Socket.IO `force_logout`
-- [x] Real-time messaging, typing & recording indicators, read receipts & multi-session presence
+- [x] Modular Socket.IO gateway (`src/sockets/`), typing & recording indicators, read receipts & multi-session presence
 - [x] Voice notes & chat media attachments via Cloudflare R2
 - [x] Landing page (`/`), custom UI system (`FloatingLines`, `BranchedMenu`, `SlingButton`, `ThoughtLine`, custom 404)
 - [x] Profile, 2-step email/password settings & account deletion
 - [x] Capacitor 8 Android mobile app with custom adaptive icon
+- [ ] Audio & video calling (WebRTC)
 - [ ] Group conversations
 - [ ] Push notifications (FCM / APNs) & end-to-end test suite
 

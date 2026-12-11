@@ -18,7 +18,7 @@ import type {
   ChangeEmailInput,
   DeleteAccountInput,
 } from "./user.schema.js";
-import { forceLogoutAllSessions } from "../../socket.js";
+import { forceLogoutAllSessions } from "../../sockets/index.js";
 
 export const searchUsers = asyncHandler(
   async (req: AuthRequest, res: Response) => {

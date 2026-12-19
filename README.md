@@ -1,6 +1,6 @@
 # SOUT (صوت)
 
-> **Full-stack cross-platform real-time messaging platform built with Next.js 16, Capacitor 8, Express 5, Prisma 8, PostgreSQL, Redis, Socket.IO, and Cloudflare R2.**
+> **Full-stack cross-platform real-time messaging platform built with Next.js 16, Capacitor 8, Express 5, Prisma 8, PostgreSQL, Redis, Socket.IO, Cloudflare R2, Docker, and Nginx.**
 
 ---
 
@@ -33,6 +33,32 @@
 - **Database & Cache:** PostgreSQL 15+ (Prisma 8 contract runtime), Redis (`ioredis` v6)
 - **Real-Time & Auth:** Modular Socket.IO 4 (`src/sockets/`, cookie + `tokenVersion` handshake, multi-session `user:<id>` rooms, `force_logout`), JWT + SHA-256 single-use refresh token rotation with PostgreSQL `FOR NO KEY UPDATE` row locks
 - **Validation, Media & Mail:** Zod 4, Multer + `sharp` + Cloudflare R2 (`@aws-sdk/client-s3`), Nodemailer
+
+### Infrastructure & Reverse Proxy (`docker-compose.yml`, `/nginx`)
+- **Container Orchestration:** Docker & Docker Compose running 5 services (`nginx`, `client`, `server`, `postgres:16-alpine`, `redis:7-alpine`) with persistent named volumes (`postgres_data`, `redis_data`) and healthchecks (`pg_isready`, `redis-cli ping`)
+- **Reverse Proxy:** Nginx `1.27-alpine` ([`nginx/nginx.conf`](./nginx/nginx.conf)) exposing port `80` as a single same-origin gateway (`client_max_body_size 50M`), routing REST API traffic, Socket.IO WebSockets (`Upgrade` + 24h `proxy_read_timeout`), and Next.js web pages
+
+---
+
+## Docker & Nginx Architecture
+
+All services run inside an isolated Compose network behind a single **Nginx** reverse proxy on `http://localhost:80` so cookies, REST requests, and Socket.IO WebSockets share one origin without cross-port CORS issues:
+
+```mermaid
+flowchart LR
+    Browser["Browser / Client\n(http://localhost:80)"] --> Nginx["Nginx 1.27\nReverse Proxy (:80)\nmax body: 50M"]
+    Nginx -->|"/ (Web UI)"| Client["Next.js 16 Client\n(client:5001)"]
+    Nginx -->|"/api/* (REST API)"| Server["Express 5 Server\n(server:5000)"]
+    Nginx -->|"/socket.io/* (WebSocket Upgrade)"| Server
+    Server --> Postgres["PostgreSQL 16\n(postgres:5432)\nvol: postgres_data"]
+    Server --> Redis["Redis 7\n(redis:6379)\nvol: redis_data"]
+```
+
+| Route | Upstream | Notes |
+| :--- | :--- | :--- |
+| `/api/` | `server:5000` | Express 5 REST API with forwarded host/client IP headers |
+| `/socket.io/` | `server:5000` | WebSocket `Upgrade` / `Connection "upgrade"` headers and `proxy_read_timeout 86400` |
+| `/` | `client:5001` | Next.js 16 production server (`node:22-slim` multi-stage build) |
 
 ---
 
@@ -127,7 +153,9 @@ SOUT/
 │   ├── hooks/                      # React Query hooks
 │   ├── middleware/                 # redirect.middleware.ts (via proxy.ts)
 │   ├── stores/                     # Zustand stores
-│   └── lib/                        # request.ts, socket.ts, utils.ts
+│   ├── lib/                        # request.ts, socket.ts, utils.ts
+│   ├── Dockerfile                  # Multi-stage Next.js production image (:5001)
+│   └── .dockerignore
 │
 ├── mobile/                         # Capacitor 8 Mobile App (see mobile/README.md)
 │   ├── android/                    # Native Android Studio project (custom icon & mic permissions)
@@ -145,8 +173,13 @@ SOUT/
 │   │   ├── utils/                  # r2/, errors/, mail/, otp/, password/, redis/, tokens/
 │   │   └── index.ts                # Express + HTTP + Socket.IO entrypoint
 │   ├── migrations/
+│   ├── Dockerfile                  # Node 22 Express + tsx image (:5000)
+│   ├── .dockerignore
 │   └── erd.puml                    # PlantUML Entity-Relationship Diagram
 │
+├── nginx/
+│   └── nginx.conf                  # Nginx reverse proxy (/api/, /socket.io/, /)
+├── docker-compose.yml              # Full-stack Docker orchestration (nginx, client, server, postgres, redis)
 ├── erd.puml                        # Root copy of the PlantUML ERD
 └── README.md                       # Root project documentation
 ```
@@ -155,23 +188,57 @@ SOUT/
 
 ## Getting Started
 
-### Prerequisites
+### Option 1: Docker Compose + Nginx (Recommended)
+
+#### Prerequisites
+- **Docker** & **Docker Compose**
+- **Cloudflare R2** bucket & SMTP mail credentials in `server/.env`
+
+#### 1. Configure server secrets
+```bash
+cp server/.env.example server/.env
+```
+Fill in `JWT_SECRET`, `MAIL_*`, and `R2_*` in `server/.env`. (`DATABASE_URL`, `REDIS_URL`, `CLIENT_URL`, `MOBILE_URL`, `PORT`, and `NODE_ENV` are automatically configured for the internal Docker network by [`docker-compose.yml`](./docker-compose.yml).)
+
+#### 2. Build and start the full stack
+```bash
+docker compose up --build -d
+```
+
+#### 3. Apply Prisma 8 database migrations (first run or after schema updates)
+```bash
+docker compose exec server npx prisma db migrate
+# Or sync contract.json directly without migration files:
+# docker compose exec server npx prisma db update
+```
+
+#### 4. Access the app
+- **Web App (via Nginx):** `http://localhost`
+- **API Health Check:** `http://localhost/api/health`
+- **Logs & Status:** `docker compose ps` / `docker compose logs -f server`
+- **Stop Stack:** `docker compose down` *(preserves `postgres_data` and `redis_data` volumes)*
+
+---
+
+### Option 2: Local Development (Without Docker)
+
+#### Prerequisites
 - **Node.js** v20+
 - **PostgreSQL** v15+
 - **Redis** v6+
 - **Cloudflare R2** bucket (for avatars, voice notes, and chat media)
 - **Android Studio** *(optional — for building the Capacitor Android app in `mobile/`)*
 
-### 1. Backend (`http://localhost:5000`)
+#### 1. Backend (`http://localhost:5000`)
 ```bash
 cd server
 npm install
 cp .env.example .env
-npx prisma db push
+npx prisma db migrate
 npm run dev
 ```
 
-### 2. Web Client (`http://localhost:5001`)
+#### 2. Web Client (`http://localhost:5001`)
 ```bash
 cd client
 npm install
@@ -179,7 +246,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-### 3. Mobile App (Android / Capacitor)
+#### 3. Mobile App (Android / Capacitor)
 ```bash
 cd mobile
 npm install
@@ -201,6 +268,7 @@ See [`mobile/README.md`](./mobile/README.md) for the full APK build and HTTPS pr
 - [x] Landing page (`/`), custom UI system (`FloatingLines`, `BranchedMenu`, `SlingButton`, `ThoughtLine`, custom 404)
 - [x] Profile, 2-step email/password settings & account deletion
 - [x] Capacitor 8 Android mobile app with custom adaptive icon
+- [x] Full-stack Docker Compose orchestration & Nginx reverse proxy
 - [ ] Audio & video calling (WebRTC)
 - [ ] Group conversations
 - [ ] Push notifications (FCM / APNs) & end-to-end test suite

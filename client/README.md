@@ -79,7 +79,9 @@ client/
 ├── stores/                          # Zustand stores (useConversationStore, useSidebarStore)
 ├── utils/                           # dateTag.ts
 ├── proxy.ts                         # Next.js 16 proxy entrypoint
-└── next.config.ts                   # Turbopack CSS loader & Next.js config
+├── next.config.ts                   # Turbopack CSS loader & Next.js config
+├── Dockerfile                       # Multi-stage Node 22 production build (:5001)
+└── .dockerignore
 ```
 
 ---
@@ -104,6 +106,24 @@ Start the development server on `http://localhost:5001`:
 ```bash
 npm run dev
 ```
+
+---
+
+## Docker & Nginx
+
+The web client ships with a multi-stage [`Dockerfile`](./Dockerfile) (`node:22-slim`) orchestrated by the root [`docker-compose.yml`](../docker-compose.yml):
+
+- **Builder stage:** Installs dependencies (`npm ci`), bakes the public endpoints at build time via `ARG`/`ENV` (`NEXT_PUBLIC_API_URL=http://localhost/api`, `NEXT_PUBLIC_SOCKET_URL=http://localhost`), and runs `npm run build`.
+- **Runner stage:** Copies only `package*.json`, `node_modules`, `.next`, `public`, and `next.config.ts` with `NODE_ENV=production`, serving Next.js on `0.0.0.0:5001`.
+- **Nginx Reverse Proxy ([`../nginx/nginx.conf`](../nginx/nginx.conf)):** Exposes the client at `http://localhost` (port `80`), proxying `/` to `client:5001` with WebSocket upgrade headers while routing `/api/` and `/socket.io/` to the Express backend on the same origin.
+
+To build and run the client inside the full Docker stack from the repository root:
+
+```bash
+docker compose up --build -d
+```
+
+Then open `http://localhost` (served through Nginx).
 
 ### Scripts
 

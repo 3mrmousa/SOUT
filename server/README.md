@@ -69,6 +69,8 @@ server/
 │   └── index.ts                 # Express + HTTP + CORS (web & mobile) + Socket.IO entrypoint
 ├── migrations/                  # PostgreSQL migrations
 ├── tests/                       # Node/tsx test suite
+├── Dockerfile                   # Node 22 Express + tsx container image (:5000)
+├── .dockerignore
 ├── erd.puml                     # PlantUML Entity-Relationship Diagram
 ├── prisma.config.ts
 └── package.json
@@ -91,11 +93,40 @@ Fill in `server/.env`:
 - **Email (Nodemailer):** `MAIL_USER`, `MAIL_PASSWORD`
 - **Cloudflare R2:** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`
 
-Push the database schema and start the dev server on `http://localhost:5000`:
+Apply the Prisma 8 database migrations and start the dev server on `http://localhost:5000`:
 
 ```bash
-npx prisma db push
+npx prisma db migrate
+# Or sync contract.json directly without migration files:
+# npx prisma db update
 npm run dev
+```
+
+---
+
+## Docker & Nginx
+
+The backend includes a [`Dockerfile`](./Dockerfile) (`node:22-slim`) that installs dependencies with `npm ci`, exposes port `5000`, and starts the server with `npx tsx src/index.ts`.
+
+When run via the root [`docker-compose.yml`](../docker-compose.yml):
+- **Dependencies & Healthchecks:** Waits for `postgres:16-alpine` (`pg_isready`) and `redis:7-alpine` (`redis-cli ping`) to become healthy before starting.
+- **Environment Overrides:** Loads secrets (`JWT_SECRET`, `MAIL_*`, `R2_*`) from `server/.env` via `env_file` and overrides internal container networking (`NODE_ENV=production`, `PORT=5000`, `CLIENT_URL=http://localhost`, `MOBILE_URL=http://localhost`, `DATABASE_URL=postgresql://postgres:password@postgres:5432/sout`, `REDIS_URL=redis://redis:6379`).
+- **Nginx Reverse Proxy ([`../nginx/nginx.conf`](../nginx/nginx.conf)):**
+  - Proxies `/api/` → `http://server:5000` with `Host`, `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto` headers.
+  - Proxies `/socket.io/` → `http://server:5000` with WebSocket `Upgrade` / `Connection "upgrade"` headers and `proxy_read_timeout 86400`.
+  - Sets `client_max_body_size 50M` to support chat media and voice note uploads to Cloudflare R2.
+
+From the repository root:
+
+```bash
+# Start full stack (Postgres, Redis, Server, Client, Nginx)
+docker compose up --build -d
+
+# Apply Prisma 8 migrations inside the running server container
+docker compose exec server npx prisma db migrate
+
+# Verify API health through Nginx
+curl http://localhost/api/health
 ```
 
 ### Scripts

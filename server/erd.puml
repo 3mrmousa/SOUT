@@ -45,7 +45,9 @@ entity "User" as User {
   * username : String <<unique>>
   * name : String
   image : Json?
+  bio : String?
   * isLocked : Boolean = false
+  * tokenVersion : Int = 0
   * createdAt : TimestamptzString = now()
   * updatedAt : TimestamptzString
 }
@@ -78,7 +80,8 @@ entity "ConversationParticipant" as ConversationParticipant {
 entity "Message" as Message {
   * id : Uuid <<PK>>
   --
-  * content : String
+  content : String?
+  media : Json?
   * conversationId : Uuid <<FK>>
   * senderId : Uuid <<FK>>
   * status : MessageStatus = SENT

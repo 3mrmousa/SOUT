@@ -37,10 +37,10 @@
 
 ## Key Features
 
-- **Server-Side Route Guard (`proxy.ts`):** Next.js 16 `proxy.ts` + `middleware/redirect.middleware.ts` checks session cookies before page render, blocking guests from `/chat` & `/profile/*` and redirecting authenticated users away from `/login` and `/register` to `/chat`.
-- **Resilient API Client (`lib/request.ts`):** Automatically attaches `HttpOnly` cookies (`credentials: "include"`), intercepts `401` responses, deduplicates concurrent `/auth/refresh` calls via a shared `refreshPromise`, retries seamlessly, and redirects on permanent auth failure.
+- **Server-Side Route Guard (`proxy.ts`):** Next.js 16 `proxy.ts` + `middleware/redirect.middleware.ts` checks session cookies before page render — redirecting unauthenticated visitors from protected routes (`/chat`, `/profile/*`) to `/` (the landing page), and redirecting authenticated users away from `/login` and `/register` to `/chat`.
+- **Resilient API Client (`lib/request.ts`):** Automatically attaches `HttpOnly` cookies (`credentials: "include"`), intercepts `401` responses, deduplicates concurrent `/auth/refresh` calls via a shared `refreshPromise`, retries seamlessly, and redirects on permanent auth failure while keeping public routes (`/`, `/login`, `/register`, `/forgot-password`) accessible to guests.
 - **Real-Time Chat, Voice Notes & Media:** Optimistic uploads for images, videos, voice notes, and documents (stored on Cloudflare R2), live online presence, typing (`ThoughtLine`) and voice-recording indicators with auto-scroll, date dividers, and `SENT` / `DELIVERED` / `READ` receipts.
-- **Multi-Device Session Sync:** `AppShell.tsx` manages the Socket.IO connection lifecycle, keyboard shortcuts (`Ctrl+K` new chat, `Ctrl+B` toggle sidebar), and a `force_logout` listener that immediately signs out all open browser tabs when **Logout All** or a password change occurs on another device.
+- **Multi-Device Session Sync:** `AppShell.tsx` manages the Socket.IO connection lifecycle, keyboard shortcuts (`Ctrl+K` new chat, `Ctrl+B` toggle sidebar), and a `force_logout` listener that immediately signs out all open browser tabs when **Logout All**, password change, or password reset occurs on another device.
 
 ---
 
@@ -56,7 +56,7 @@ client/
 │   │   ├── page.tsx                 # User profile view
 │   │   └── settings/page.tsx        # Account & security settings
 │   ├── not-found.tsx                # Custom 404 page
-│   ├── page.tsx                     # Public landing page
+│   ├── page.tsx                     # Public landing page (Header, Hero, Footer)
 │   ├── layout.tsx                   # Fonts (Geist + local fonts), metadata & QueryProvider
 │   └── globals.css                  # Obsidian dark theme (#0b0d12) & custom scrollbars
 ├── components/

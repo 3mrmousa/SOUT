@@ -20,7 +20,7 @@
 
 ## Tech Stack
 
-- **Native Bridge:** Capacitor `8.6` (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`)
+- **Native Bridge:** Capacitor `8.6.3` (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`)
 - **Web Runtime:** Next.js `16.4.6` (Static Export), React `19.3`, Tailwind CSS v4
 - **Data & Real-Time:** TanStack React Query v5, Zustand v5, `socket.io-client` v4
 - **UI & Feedback:** `motion/react`, `lucide-react`, `react-hot-toast`

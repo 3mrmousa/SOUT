@@ -7,8 +7,8 @@
 ## Tech Stack
 
 - **Runtime & Framework:** Node.js (ES Modules), Express `5.3`, TypeScript `6` (`tsx`)
-- **Database & ORM:** PostgreSQL 15+ with Prisma 8 (`@prisma/orm-postgres` contract runtime)
-- **Cache & OTP Store:** Redis (`ioredis` v6) for timed OTP codes and multi-step verification sessions
+- **Database & ORM:** PostgreSQL 15+ with Prisma 8 (`@prisma/orm-postgres` contract runtime) — schema documented in [`erd.puml`](./erd.puml) and [`src/prisma/contract.prisma`](./src/prisma/contract.prisma)
+- **Cache & OTP Store:** Redis (`ioredis` v6, `lazyConnect: true`) for timed OTP codes and multi-step verification sessions
 - **Real-Time Gateway (`src/sockets/`):** Modular Socket.IO `4.8` gateway with JWT + `tokenVersion` cookie handshake authentication, multi-session user rooms (`user:<userId>`), online presence, catch-up delivery, typing/recording indicators, and `force_logout`
 - **Authentication & Security:**
   - `bcryptjs` password hashing
@@ -69,6 +69,7 @@ server/
 │   └── index.ts                 # Express + HTTP + CORS (web & mobile) + Socket.IO entrypoint
 ├── migrations/                  # PostgreSQL migrations
 ├── tests/                       # Node/tsx test suite
+├── erd.puml                     # PlantUML Entity-Relationship Diagram
 ├── prisma.config.ts
 └── package.json
 ```

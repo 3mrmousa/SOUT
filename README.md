@@ -38,7 +38,7 @@
 
 ## Database Schema & ERD
 
-Defined via **Prisma 8 contracts** ([`server/src/prisma/contract.prisma`](./server/src/prisma/contract.prisma)) with a standalone PlantUML diagram in [`erd.puml`](./erd.puml).
+Defined via **Prisma 8 contracts** ([`server/src/prisma/contract.prisma`](./server/src/prisma/contract.prisma)) with a standalone PlantUML diagram in [`erd.puml`](./erd.puml) (also mirrored in [`server/erd.puml`](./server/erd.puml)).
 
 ```mermaid
 erDiagram
@@ -111,8 +111,8 @@ erDiagram
   - Cloudflare R2 media uploads (`IMAGE`, `VIDEO`, `AUDIO`, `DOCUMENT`) with optimistic chat previews.
 - **Profile & Account Controls:**
   - Bento-style `/profile` and `/profile/settings` pages with dynamic avatar aura, R2 avatar upload/removal, bio & username updates, 2-step email change (current email OTP + new email OTP), password change, session management, and account deletion.
-- **Resilient Frontend Networking:**
-  - Automatic `401` interception with shared in-flight refresh deduplication (`request.ts`) backed by TanStack React Query.
+- **Resilient Frontend Networking & Routing:**
+  - Automatic `401` interception with shared in-flight refresh deduplication (`request.ts`) backed by TanStack React Query, plus Next.js 16 `proxy.ts` route guards redirecting unauthenticated visitors to `/`.
 
 ---
 
@@ -144,10 +144,10 @@ SOUT/
 │   │   ├── sockets/                # Modular Socket.IO gateway (index.ts, message.socket.ts)
 │   │   ├── utils/                  # r2/, errors/, mail/, otp/, password/, redis/, tokens/
 │   │   └── index.ts                # Express + HTTP + Socket.IO entrypoint
-│   └── migrations/
+│   ├── migrations/
+│   └── erd.puml                    # PlantUML Entity-Relationship Diagram
 │
-├── erd.puml                        # PlantUML Entity-Relationship Diagram
-├── system_design.puml              # System architecture diagram
+├── erd.puml                        # Root copy of the PlantUML ERD
 └── README.md                       # Root project documentation
 ```
 
